@@ -157,6 +157,13 @@ function readLiveModelKinds(record: Record<string, unknown> | undefined): Map<st
   return kinds;
 }
 
+// oMLX and NVIDIA declare a vision-language row as `model_type: "vlm"` and list no
+// modality field, so the kind is the only image evidence that row carries. An explicit
+// `input`/`input_modalities` list still decides on its own (see the input resolution).
+function readsDeclaredVisionKind(record: Record<string, unknown> | undefined): boolean {
+  return [...readLiveModelKinds(record).values()].flat().includes("vlm");
+}
+
 export function readLiveModelChatCapability(row: unknown): boolean | undefined {
   const record = asOptionalRecord(row);
   if (!record) {
@@ -376,7 +383,9 @@ function buildOpenAICompatibleLiveModel(
       (featureNames.some((feature) => /reason|think/.test(feature)) ||
         template?.reasoning === true ||
         (metadataPolicy !== "account" && inferLiveModelReasoning(id))));
-  const hasListedImage = inputModalities.length ? inputModalities.includes("image") : listedImage;
+  const hasListedImage = inputModalities.length
+    ? inputModalities.includes("image")
+    : (listedImage ?? (readsDeclaredVisionKind(record) ? true : undefined));
   const input: ModelDefinitionConfig["input"] =
     hasListedImage === true && listedImage !== false
       ? ["text", "image"]

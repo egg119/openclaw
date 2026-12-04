@@ -107,6 +107,23 @@ describe("live discovery unknown-model gate", () => {
     expect(ids({ chat: false })).toHaveLength(listing.length - shown.length - unlikely.length);
   });
 
+  // oMLX and NVIDIA name a vision-language row `model_type: "vlm"` and list no modality
+  // field, so the declared kind is the only image evidence such a row carries.
+  it("saves a declared vision kind with image input", () => {
+    const listing = [
+      { id: "nv/vision-1", model_type: "vlm" },
+      { id: "nv/llama-4", model_type: "llm" },
+      { id: "nv/pinned-text", model_type: "vlm", input: ["text"] },
+    ];
+    const models = buildOpenAICompatibleLiveModels(listing, { ...fallback, models: [] });
+    expect(Object.fromEntries(models.map((m) => [m.id, m.input]))).toEqual({
+      "nv/vision-1": ["text", "image"],
+      "nv/llama-4": ["text"],
+      // An explicit modality list still decides on its own.
+      "nv/pinned-text": ["text"],
+    });
+  });
+
   it("applies a provider prior to bare uncatalogued rows only", () => {
     const listing = [
       { id: "known-model", object: "model" },
